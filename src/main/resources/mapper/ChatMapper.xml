@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- [채팅] 채팅 SQL. mapper 태그는 주석 처리하면 안 돼요 (XML 이 비면 서버가 안 켜져요. PlaceMapper.xml 과 같은 방식)
+     설명은 SQL 주석 /* */ 로 달았어요. 큰 주석을 풀어도 /* */ 는 SQL 안이라 그대로 두면 돼요 -->
+<mapper namespace="com.app.yeoback_backend.mapper.ChatMapper">
+<!-- [채팅 시작] 켤 때 이 줄과 [채팅 끝] 줄만 지우기
+
+    <insert id="insertChat"> /* 채팅방 만들기 → ChatDAO.createChat → 모임을 만들 때(TogetherService.create) 같이 생김 */
+        insert into tbl_chat (together_id) /* 어느 모임의 채팅방인지만 넣으면 번호 · 만든 시각은 DB 가 채움 */
+        values (#{togetherId})
+    </insert>
+
+    <select id="selectChatId" resultType="long"> /* 모임의 채팅방 번호 → 메시지 저장할 때 chat_id 로 사용 */
+        select id
+        from tbl_chat
+        where together_id = #{togetherId}
+        order by id
+        limit 1 /* 혹시 두 개여도 먼저 만든 하나만 */
+    </select>
+
+    <insert id="insertMessage" useGeneratedKeys="true" keyProperty="id" keyColumn="id"> /* 메시지 저장 → 끝나면 dto.id 에 새 번호 → 닉네임 붙여 다시 조회 */
+        insert into tbl_chat_message (chat_id, sender_id, message, message_type)
+        values (#{chatId}, #{senderId}, #{message}, #{messageType})
+    </insert>
+
+    <insert id="insertJoinNotice"> /* 들어왔다는 안내 → TogetherService.join 이 부름 → 먼저 있던 사람에게 새 사람이 왔다고 알림 */
+        insert into tbl_chat_message (chat_id, sender_id, message, message_type)
+        select c.id, m.id, coalesce(m.member_alias, '여행자') || '님이 들어왔어요.', 'NOTICE' /* 닉네임 + 문구를 DB 안에서 이어 붙임 */
+        from tbl_chat c
+        join tbl_member m on m.id = #{memberId}
+        where c.together_id = #{togetherId} /* 채팅방이 없는 옛 모임이면 0줄 → 아무것도 저장 안 됨 */
+        order by c.id
+        limit 1
+    </insert>
+
+    <select id="selectMessageById" resultType="com.app.yeoback_backend.dto.ChatMessageDTO"> /* 방금 보낸 메시지를 닉네임 · 시각까지 채워서 돌려줄 때 */
+        select cm.id, cm.chat_id, cm.sender_id, cm.message, cm.message_type, cm.created_datetime,
+               coalesce(m.member_alias, '여행자') as sender_alias, /* 본명 대신 닉네임 */
+               tm.together_role as sender_role /* 모임장이면 host → 화면에 "· 모임장" */
+        from tbl_chat_message cm
+        join tbl_chat c on c.id = cm.chat_id
+        join tbl_member m on m.id = cm.sender_id
+        left join tbl_together_member tm on tm.together_id = c.together_id and tm.member_id = cm.sender_id /* 나간 사람이면 역할 null */
+        where cm.id = #{id}
+    </select>
+
+    <select id="selectVisibleMessages" resultType="com.app.yeoback_backend.dto.ChatMessageDTO"> /* ★ 보는 사람이 볼 수 있는 메시지만 → ChatService.getMessages */
+        select cm.id, cm.chat_id, cm.sender_id, cm.message, cm.message_type, cm.created_datetime,
+               coalesce(m.member_alias, '여행자') as sender_alias,
+               sender_tm.together_role as sender_role
+        from tbl_chat c
+        join tbl_together_member me /* me = 보는 사람의 참여 기록 (참여 안 했으면 0줄 → 메시지 0개) */
+          on me.together_id = c.together_id
+         and me.member_id = #{viewerId}
+        join tbl_chat_message cm
+          on cm.chat_id = c.id
+         and cm.created_datetime &gt;= me.created_datetime /* ★ 들어온 시각 이후 메시지만 → A · B 가 먼저 나눈 대화는 C 에게 안 보임 */
+        join tbl_member m on m.id = cm.sender_id
+        left join tbl_together_member sender_tm
+          on sender_tm.together_id = c.together_id
+         and sender_tm.member_id = cm.sender_id
+        where c.together_id = #{togetherId}
+          and cm.id &gt; #{after} /* 화면이 이미 가진 번호보다 새 것만 → 3초마다 물어볼 때 새 메시지만 옴 */
+        order by cm.id /* 오래된 것 → 최신 */
+        limit #{limit}
+    </select>
+
+[채팅 끝] -->
+</mapper>

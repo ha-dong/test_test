@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.app.yeoback_backend.mapper.TogetherMapper"> <!-- MemberMapper → TogetherMapper (회원 XML과 이름이 같으면 서버가 안 켜짐) -->
+
+    <!-- 모임 만들기 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id"> <!-- keyColumn : 새 번호를 id 칸에서 꺼내 togetherDTO.id 에 넣음 → 서비스가 모임장 등록 · 사진 연결에 사용 -->
+        insert into tbl_get_together(place_id,
+        place_name,
+        together_title,
+        together_content,
+        together_purpose, <!--식당/관광지 -->
+        together_area, <!--가까운 곳/먼 곳 -->
+        together_max_member,
+        together_start_date,
+        together_end_date)
+        values (#{placeId, jdbcType=BIGINT}, #{placeName}, #{togetherTitle}, #{togetherContent}, <!--jdbcType=BIGINT : 장소 번호가 비어도(null) 숫자 칸으로 넣음 -->
+        #{togetherPurpose}::together_purpose, #{togetherArea}::together_area,
+        #{togetherMaxMember},
+        #{togetherStartDate}, <!-- () → 모임장이 고른 시작 시간 : 화면 "모이는 시간" 이 그대로 저장됨 -->
+        #{togetherEndDate})   <!-- ()+2시간 → 고른 끝 시간 : 스케줄러가 이 시간이 지나면 ended 로 바꿈 -->
+    </insert>
+
+    <!-- 모임 한 개 보기 -->
+    <select id="selectById" resultType="com.app.yeoback_backend.dto.TogetherDTO">
+        select id,
+        place_id, place_name, together_title,
+        together_content, together_purpose,
+        together_area, together_max_member,
+        together_start_date, together_end_date,
+        together_status, created_datetime,
+        updated_datetime, <!-- 아래에 계산해서 만드는 칸들이 이어져서 끝에 쉼표 -->
+        (select count(*) from tbl_together_member tm
+          where tm.together_id = tbl_get_together.id) as member_count, <!-- 지금 인원 → memberCount -->
+        (select tm.member_id from tbl_together_member tm
+          where tm.together_id = tbl_get_together.id
+            and tm.together_role = 'host'
+          limit 1) as member_id, <!-- 모임장 회원 번호 → memberId -->
+        (select ft.id from tbl_file_together ft
+          where ft.together_id = tbl_get_together.id
+          order by ft.id
+          limit 1) as cover_file_id <!-- 가장 먼저 올린 사진 번호 → TogetherDTO.coverFileId → 화면 대표 사진 -->
+        from tbl_get_together
+        where id = #{id}
+    </select>
+
+    <!--모임 목록 상태가 같이 나가서 밖에서도 모집 중/마감/완료) -->
+    <select id="selectAll" resultType="com.app.yeoback_backend.dto.TogetherDTO">
+        select id,
+        place_id, place_name, together_title,
+        together_content, together_purpose,
+        together_area, together_max_member,
+        together_start_date, together_end_date,
+        together_status, created_datetime,
+        updated_datetime, <!-- 아래에 계산해서 만드는 칸들이 이어져서 끝에 쉼표 -->
+        (select count(*) from tbl_together_member tm
+          where tm.together_id = tbl_get_together.id) as member_count, <!-- 지금 인원 → memberCount -->
+        (select tm.member_id from tbl_together_member tm
+          where tm.together_id = tbl_get_together.id
+            and tm.together_role = 'host'
+          limit 1) as member_id, <!-- 모임장 회원 번호 → memberId -->
+        (select ft.id from tbl_file_together ft
+          where ft.together_id = tbl_get_together.id
+          order by ft.id
+          limit 1) as cover_file_id, <!-- 대표 사진 번호 → 목록 카드 사진 -->
+        exists(select 1 from tbl_together_member tm
+                where tm.together_id = tbl_get_together.id
+                  and tm.member_id = #{viewerId}) as joined <!-- 보는 사람이 참여 중이면 true → 카드 "참여 중" · "참여한 모임만 보기" -->
+        from tbl_get_together
+        order by id desc <!-- 최근에 만든 모임부터 -->
+    </select>
+
+    <!--모임의 모임장 회원 번호 -->
+    <select id="selectHostId" resultType="long">
+        select member_id
+        from tbl_together_member
+        where together_id = #{id}
+          and together_role = 'host'
+        limit 1 <!-- 혹시 모임장이 두 줄이어도 오류(TooManyResults) 대신 한 명만 → checkHost · leave 가 안전 -->
+    </select>
+
+    <!-- for update = 이 모임 줄을 잠금. 다른 입장 · 나가기 요청은 앞사람이 끝날 때까지 기다림 -->
+    <select id="selectIdForUpdate" resultType="long" flushCache="true">
+        select id
+        from tbl_get_together
+        where id = #{id}
+        for update
+    </select>
+
+    <!--지금 들어와 있는 사람 수 -->
+    <select id="selectMemberCount" resultType="int">
+        select count(*)
+        from tbl_together_member
+        where together_id = #{id}
+    </select>
+
+    <!-- 모임 고치기 -->
+    <update id="update">
+        update tbl_get_together
+        set together_title = #{togetherTitle},
+        together_content = #{togetherContent},
+        together_max_member = #{togetherMaxMember},
+        together_area = #{togetherArea}::together_area,
+        together_purpose = #{togetherPurpose}::together_purpose,
+        place_id = #{placeId, jdbcType=BIGINT},     <!--지도 장소 번호도 고칠 수 있게 (비우면 null) -->
+        place_name = #{placeName},                  <!--장소 이름도 고칠 수 있게 → PUT /api/together/{id} -->
+        together_start_date = #{togetherStartDate}, <!--시작 시간 고치기 -->
+        together_end_date = #{togetherEndDate},     <!--끝 시간 고치기 -->
+        updated_datetime = now()
+        where id = #{id}
+    </update>
+
+    <!-- 모집 중(open) / 마감(close) / 완료(ended) 로 바꾸기 -->
+    <update id="updateStatus">
+        update tbl_get_together
+        set together_status = #{togetherStatus}::together_status,
+        updated_datetime = now() <!--언제 바뀌었는지 기록 -->
+        where id = #{id}
+    </update>
+
+    <update id="updateStatusToEnded"> <!-- //TogetherScheduler → TogetherService.endFinished 가 부름 (없어서 BindingException 이 나던 SQL) -->
+        update tbl_get_together
+        set together_status = 'ended', <!-- 끝난 모임으로 → 목록에서 빠지고 대화는 읽기만 -->
+        updated_datetime = now()
+        where together_status in ('open', 'close')
+          and together_end_date &lt; now() <!-- 끝나는 시간이 지난 모임만 (&lt; = XML 에서 < 쓰는 법) -->
+    </update>
+
+</mapper>
