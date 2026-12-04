@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.app.yeoback_backend.mapper.DestinationMapper">
+
+    <!-- 전체 목록: 나라 먼저, 그다음 국내 도시 (각각 넣은 순서) -->
+    <select id="selectAll" resultType="com.app.yeoback_backend.dto.DestinationDTO">
+        select id, destination_name, destination_code, destination_type
+        from tbl_destination
+        order by case when destination_type = 'country' then 0 else 1 end, id
+    </select>
+
+    <select id="selectById" resultType="com.app.yeoback_backend.dto.DestinationDTO">
+        select id, destination_name, destination_code, destination_type
+        from tbl_destination
+        where id = #{id}
+    </select>
+</mapper>

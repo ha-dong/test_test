@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.app.yeoback_backend.mapper.ScheduleMapper">
+
+    <!-- 일정 + 장소 (장소가 없으면 place 는 null). 장소 컬럼은 p_ 접두어로 꺼내 PlaceDTO 에 담는다 -->
+    <resultMap id="scheduleWithPlace" type="com.app.yeoback_backend.dto.ScheduleDTO" autoMapping="true">
+        <id property="id" column="id"/>
+        <association property="place" javaType="com.app.yeoback_backend.dto.PlaceDTO" columnPrefix="p_" autoMapping="true">
+            <id property="id" column="id"/>
+        </association>
+    </resultMap>
+
+    <sql id="scheduleColumns">
+        s.id, s.trip_day_id, s.member_id,
+        s.place_id, s.schedule_title,
+        s.schedule_start_time, s.schedule_memo,
+        s.schedule_ai_source,
+        s.created_datetime,
+        s.updated_datetime,
+        p.id as p_id,
+        p.google_place_id as p_google_place_id,
+        p.kakao_place_id as p_kakao_place_id,
+        p.place_name as p_place_name,
+        p.place_address as p_place_address,
+        p.place_lat as p_place_lat,
+        p.place_lng as p_place_lng
+    </sql>
+
+    <!-- 일정 추가 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into tbl_schedule (trip_day_id,
+                                  member_id,
+                                  place_id,
+                                  schedule_title,
+                                  schedule_start_time,
+                                  schedule_memo,
+                                  schedule_ai_source)
+        values (#{tripDayId}, #{memberId}, #{placeId}, #{scheduleTitle}, #{scheduleStartTime}, #{scheduleMemo}, #{scheduleAiSource})
+    </insert>
+
+    <!-- 일정 한 건 조회 (장소 포함) -->
+    <select id="selectById" resultMap="scheduleWithPlace">
+        select <include refid="scheduleColumns"/>
+        from tbl_schedule s
+        left join tbl_place p on p.id = s.place_id
+        where s.id = #{id}
+    </select>
+
+    <!-- 일차의 일정 목록 (시간순, 장소 포함 — 다시 불러와도 동선을 그릴 수 있게) -->
+    <select id="selectAllByTripDayId" resultMap="scheduleWithPlace">
+        select <include refid="scheduleColumns"/>
+        from tbl_schedule s
+        left join tbl_place p on p.id = s.place_id
+        where s.trip_day_id = #{tripDayId}
+        order by s.schedule_start_time, s.id
+    </select>
+
+    <!-- 일정 수정 -->
+    <update id="update">
+        update tbl_schedule
+        set place_id = #{placeId},
+            schedule_title = #{scheduleTitle},
+            schedule_start_time = #{scheduleStartTime},
+            schedule_memo = #{scheduleMemo},
+            schedule_ai_source = coalesce(#{scheduleAiSource}, schedule_ai_source),
+            updated_datetime = now()
+        where id = #{id}
+    </update>
+
+    <!-- 일정 삭제 -->
+    <delete id="delete">
+        delete from tbl_schedule
+        where id = #{id}
+    </delete>
+
+    <!-- 일차의 일정 전체 삭제 -->
+    <delete id="deleteAllByTripDayId">
+        delete from tbl_schedule
+        where trip_day_id = #{tripDayId}
+    </delete>
+
+    <!-- 여행의 일정 전체 삭제 -->
+    <delete id="deleteAllByTripId">
+        delete from tbl_schedule
+        where trip_day_id in (select id
+                              from tbl_trip_day
+                              where trip_id = #{tripId})
+    </delete>
+</mapper>
