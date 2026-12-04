@@ -3,7 +3,6 @@
 <!-- [채팅] 채팅 SQL. mapper 태그는 주석 처리하면 안 돼요 (XML 이 비면 서버가 안 켜져요. PlaceMapper.xml 과 같은 방식)
      설명은 SQL 주석 /* */ 로 달았어요. 큰 주석을 풀어도 /* */ 는 SQL 안이라 그대로 두면 돼요 -->
 <mapper namespace="com.app.yeoback_backend.mapper.ChatMapper">
-<!-- [채팅 시작] 켤 때 이 줄과 [채팅 끝] 줄만 지우기
 
     <insert id="insertChat"> /* 채팅방 만들기 → ChatDAO.createChat → 모임을 만들 때(TogetherService.create) 같이 생김 */
         insert into tbl_chat (together_id) /* 어느 모임의 채팅방인지만 넣으면 번호 · 만든 시각은 DB 가 채움 */
@@ -65,5 +64,4 @@
         limit #{limit}
     </select>
 
-[채팅 끝] -->
 </mapper>

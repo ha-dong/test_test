@@ -7,7 +7,7 @@ import com.app.yeoback_backend.dto.TogetherDTO;
 import com.app.yeoback_backend.dto.TogetherMemberDTO;
 import com.app.yeoback_backend.mapper.FileMapper; // 사진 정보를 DB 에 넣고 꺼내는 SQL 연결
 // [채팅 시작] 채팅을 켤 때 아래 줄의 // 를 지우세요 (채팅방을 만드는 DB 심부름꾼)
-// import com.app.yeoback_backend.repository.ChatDAO;
+import com.app.yeoback_backend.repository.ChatDAO;
 // [채팅 끝]
 import com.app.yeoback_backend.repository.PlaceDAO; // 지도에서 고른 장소(tbl_place)가 진짜 있는지 확인
 import com.app.yeoback_backend.repository.TogetherDAO;
@@ -35,7 +35,7 @@ public class TogetherService {
     private final FileStorageService fileStorageService; // 사진 파일을 실제 폴더에 저장
     private final PlaceDAO placeDAO; //장소 번호 확인 → 참여자가 볼 지도 핀이 진짜 저장된 장소인지
     // [채팅 시작] 채팅을 켤 때 아래 줄의 // 를 지우세요
-    // private final ChatDAO chatDAO; // 모임을 만들 때 채팅방도 같이 만들어 줄 심부름꾼
+    private final ChatDAO chatDAO; // 모임을 만들 때 채팅방도 같이 만들어 줄 심부름꾼
     // [채팅 끝]
 
     // 모임 만들기 (memberId = 로그인한 사람)
@@ -51,7 +51,7 @@ public class TogetherService {
         togetherMemberDAO.save(host);
 
         // [채팅 시작] 채팅을 켤 때 아래 줄의 // 를 지우세요
-        // chatDAO.createChat(togetherDTO.getId()); // 모임 게시글 하나에 채팅방 하나를 같이 만들어요 (모임장은 처음부터 들어가 있음)
+        chatDAO.createChat(togetherDTO.getId()); // 모임 게시글 하나에 채팅방 하나를 같이 만들어요 (모임장은 처음부터 들어가 있음)
         // [채팅 끝]
 
         return togetherDTO.getId(); // 새 모임 번호를 컨트롤러에 돌려줌
@@ -138,7 +138,7 @@ public class TogetherService {
         togetherMemberDAO.save(member); // 출석부에 한 줄 적기 = 인원 +1
         //   ★ 이 줄의 created_datetime(들어온 시각)이 "이 사람이 볼 수 있는 대화의 시작점" 이 돼요 (채팅 SQL 에서 사용)
         // [채팅 시작] 채팅을 켤 때 아래 줄의 // 를 지우세요
-        // chatDAO.saveJoinNotice(togetherId, memberId); // 채팅방에 "OO님이 들어왔어요." 안내를 남겨요 (먼저 있던 사람에게 새 사람이 왔다고 알림)
+        chatDAO.saveJoinNotice(togetherId, memberId); // 채팅방에 "OO님이 들어왔어요." 안내를 남겨요 (먼저 있던 사람에게 새 사람이 왔다고 알림)
         // [채팅 끝]
         return togetherDAO.findMemberCount(togetherId); // 늘어난 인원
     }
