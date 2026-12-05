@@ -24,6 +24,7 @@ public class ChatService { // 클래스 시작
     private final ChatDAO chatDAO; // 채팅 DB
     private final TogetherDAO togetherDAO; // 모임 DB (모임이 있는지, 끝났는지)
     private final TogetherMemberDAO togetherMemberDAO; // 참여자 DB (참여한 사람인지)
+    private final ChatEventSender chatEventSender; // //추가 저장한 메시지를 참여자 전원의 개인 함으로 배달 (웹소켓)
 
     // 메시지 읽기: 이 사람이 "들어온 시각 이후" 의 메시지만 (그 전 대화는 SQL 에서 아예 빼요)
     @Transactional(readOnly = true) // 읽기만 하는 묶음 (실수로 바꾸는 일이 없게)
@@ -34,8 +35,8 @@ public class ChatService { // 클래스 시작
         return chatDAO.findVisibleMessages(togetherId, memberId, from, PAGE_SIZE); // 오래된 것 → 최신 순서
     } // 메서드 끝
 
-    // 메시지 보내기
-    public ChatMessageDTO send(Long togetherId, Long memberId, String message) { // message = 화면 입력칸 글자
+    // 메시지 보내기 (웹소켓 ChatStompController · REST ChatApiController 둘 다 여기로 옴)
+    public ChatMessageDTO send(Long togetherId, Long memberId, String message, String tempId) { // message = 화면 입력칸 글자 · //수정 tempId 추가 = 화면의 임시 말풍선 번호 (REST 면 null)
         TogetherDTO together = findTogether(togetherId); // 없는 모임이면 404
         checkMember(togetherId, memberId); // 참여하지 않은 사람이면 403
         if ("ended".equals(together.getTogetherStatus())) { // 끝난 모임이면
@@ -61,7 +62,18 @@ public class ChatService { // 클래스 시작
         dto.setMessage(text); // 내용
         dto.setMessageType("TEXT"); // 사람이 보낸 말
         chatDAO.saveMessage(dto); // 저장 → dto.id 에 새 번호
-        return chatDAO.findMessage(dto.getId()).orElse(dto); // 닉네임 · 보낸 시각까지 채워진 모양으로 돌려줌
+        ChatMessageDTO saved = chatDAO.findMessage(dto.getId()).orElse(dto); // //수정 닉네임 · 보낸 시각까지 채워진 모양 (전에는 바로 return)
+        chatEventSender.message(togetherId, together.getTogetherTitle(), saved, tempId); // //추가 참여자 전원에게 실시간 배달 (DB 확정 뒤) → 3초 폴링 대신 0초 · //수정 모임 이름도 같이 (대화방 밖 알림 배너 첫 줄)
+        return saved; // REST 로 보낸 경우 응답으로도 돌려줌
+    } // 메서드 끝
+
+    // //추가 "OO님이 들어왔어요." 저장 + 참여자 전원에게 배달 (TogetherService.join 이 부름, 전에는 TogetherService 가 ChatDAO 를 직접 불렀음)
+    public void joinNotice(Long togetherId, Long memberId) {
+        chatDAO.saveJoinNotice(togetherId, memberId); // 안내 한 줄 저장 (기존 SQL 그대로, 채팅방이 없는 옛 모임이면 저장 안 됨)
+        chatDAO.findLatestNotice(togetherId, memberId) // 방금 저장한 안내를 닉네임 · 시각까지 채워서 다시 읽음
+                .ifPresent(notice -> chatEventSender.message(togetherId, // 있으면 배달 (먼저 있던 사람 화면에 바로 "C님이 들어왔어요.")
+                        togetherDAO.findById(togetherId).map(TogetherDTO::getTogetherTitle).orElse(null), // //수정 모임 이름 (참여 처리 중이라 모임은 이미 확인됨, 혹시 없으면 null)
+                        notice, null));
     } // 메서드 끝
 
     private TogetherDTO findTogether(Long togetherId) { // 모임 찾기 (없으면 404)

@@ -15,6 +15,7 @@ public interface ChatMapper { // 인터페이스 = 메서드 이름만 있고 �
     public void insertMessage(ChatMessageDTO chatMessageDTO); // 메시지 저장 → 끝나면 dto.id 에 새 번호가 들어옴
     public void insertJoinNotice(@Param("togetherId") Long togetherId, @Param("memberId") Long memberId); // "OO님이 들어왔어요" 안내 저장
     public Optional<ChatMessageDTO> selectMessageById(Long id); // 메시지 한 개 (닉네임 포함)
+    public Optional<ChatMessageDTO> selectLatestNotice(@Param("togetherId") Long togetherId, @Param("memberId") Long memberId); // //추가 이 사람의 가장 최근 입장 안내 (닉네임 포함)
     public List<ChatMessageDTO> selectVisibleMessages(@Param("togetherId") Long togetherId, // 어느 모임의
                                                       @Param("viewerId") Long viewerId, // 누가 보는지 (이 사람이 들어온 시각 이후만)
                                                       @Param("after") Long after, // 이 번호보다 큰(새) 메시지만

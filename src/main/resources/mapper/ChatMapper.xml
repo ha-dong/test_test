@@ -35,6 +35,7 @@
     <select id="selectMessageById" resultType="com.app.yeoback_backend.dto.ChatMessageDTO"> /* 방금 보낸 메시지를 닉네임 · 시각까지 채워서 돌려줄 때 */
         select cm.id, cm.chat_id, cm.sender_id, cm.message, cm.message_type, cm.created_datetime,
                coalesce(m.member_alias, '여행자') as sender_alias, /* 본명 대신 닉네임 */
+               (select '/api/files/' || max(fm.id) from tbl_file_member fm where fm.member_id = cm.sender_id) as sender_avatar_url, /* //추가 [알림] 보낸 사람 프로필 사진 (없으면 null → 화면은 닉네임 첫 글자). 참여자 명단(TogetherMemberMapper)과 같은 방법 */
                tm.together_role as sender_role /* 모임장이면 host → 화면에 "· 모임장" */
         from tbl_chat_message cm
         join tbl_chat c on c.id = cm.chat_id
@@ -43,9 +44,26 @@
         where cm.id = #{id}
     </select>
 
+    <select id="selectLatestNotice" resultType="com.app.yeoback_backend.dto.ChatMessageDTO"> /* //추가 방금 저장한 입장 안내 → ChatService.joinNotice 가 웹소켓으로 배달 (insertJoinNotice 는 번호를 돌려주지 않아서 다시 찾음) */
+        select cm.id, cm.chat_id, cm.sender_id, cm.message, cm.message_type, cm.created_datetime,
+               coalesce(m.member_alias, '여행자') as sender_alias,
+               (select '/api/files/' || max(fm.id) from tbl_file_member fm where fm.member_id = cm.sender_id) as sender_avatar_url, /* //추가 [알림] 보낸 사람 프로필 사진 (없으면 null → 화면은 닉네임 첫 글자). 참여자 명단(TogetherMemberMapper)과 같은 방법 */
+               tm.together_role as sender_role
+        from tbl_chat_message cm
+        join tbl_chat c on c.id = cm.chat_id
+        join tbl_member m on m.id = cm.sender_id
+        left join tbl_together_member tm on tm.together_id = c.together_id and tm.member_id = cm.sender_id
+        where c.together_id = #{togetherId}
+          and cm.sender_id = #{memberId}
+          and cm.message_type = 'NOTICE'
+        order by cm.id desc /* 가장 최근 것 */
+        limit 1
+    </select>
+
     <select id="selectVisibleMessages" resultType="com.app.yeoback_backend.dto.ChatMessageDTO"> /* ★ 보는 사람이 볼 수 있는 메시지만 → ChatService.getMessages */
         select cm.id, cm.chat_id, cm.sender_id, cm.message, cm.message_type, cm.created_datetime,
                coalesce(m.member_alias, '여행자') as sender_alias,
+               (select '/api/files/' || max(fm.id) from tbl_file_member fm where fm.member_id = cm.sender_id) as sender_avatar_url, /* //추가 [알림] 보낸 사람 프로필 사진 (없으면 null → 화면은 닉네임 첫 글자). 참여자 명단(TogetherMemberMapper)과 같은 방법 */
                sender_tm.together_role as sender_role
         from tbl_chat c
         join tbl_together_member me /* me = 보는 사람의 참여 기록 (참여 안 했으면 0줄 → 메시지 0개) */

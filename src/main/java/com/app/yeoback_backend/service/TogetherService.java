@@ -36,6 +36,7 @@ public class TogetherService {
     private final PlaceDAO placeDAO; //장소 번호 확인 → 참여자가 볼 지도 핀이 진짜 저장된 장소인지
     // [채팅 시작] 채팅을 켤 때 아래 줄의 // 를 지우세요
     private final ChatDAO chatDAO; // 모임을 만들 때 채팅방도 같이 만들어 줄 심부름꾼
+    private final ChatService chatService; // //추가 입장 안내 저장 + 참여자에게 실시간 배달 (웹소켓)
     // [채팅 끝]
 
     // 모임 만들기 (memberId = 로그인한 사람)
@@ -138,7 +139,7 @@ public class TogetherService {
         togetherMemberDAO.save(member); // 출석부에 한 줄 적기 = 인원 +1
         //   ★ 이 줄의 created_datetime(들어온 시각)이 "이 사람이 볼 수 있는 대화의 시작점" 이 돼요 (채팅 SQL 에서 사용)
         // [채팅 시작] 채팅을 켤 때 아래 줄의 // 를 지우세요
-        chatDAO.saveJoinNotice(togetherId, memberId); // 채팅방에 "OO님이 들어왔어요." 안내를 남겨요 (먼저 있던 사람에게 새 사람이 왔다고 알림)
+        chatService.joinNotice(togetherId, memberId); // //수정 chatDAO.saveJoinNotice → chatService.joinNotice: "OO님이 들어왔어요." 저장 + 먼저 있던 사람 화면에 바로 배달
         // [채팅 끝]
         return togetherDAO.findMemberCount(togetherId); // 늘어난 인원
     }

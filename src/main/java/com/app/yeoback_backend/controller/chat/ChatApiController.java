@@ -1,7 +1,7 @@
 // [채팅] 모임 대화 주소 안내 데스크
 //   GET  /api/together/{모임번호}/chat/messages?after=0   메시지 읽기 (들어온 시각 이후만)
 //   POST /api/together/{모임번호}/chat/messages           메시지 보내기  body: { "message": "안녕하세요" }
-package com.app.yeoback_backend.controller.together; // 이 파일이 들어 있는 폴더(패키지) 이름 (모임 컨트롤러와 같은 곳)
+package com.app.yeoback_backend.controller.chat; // //수정 together → chat 폴더로 옮김 (채팅 컨트롤러를 한곳에 모음, ChatStompController 와 같은 곳)
 
 import com.app.yeoback_backend.auth.CustomUserDetails; // 로그인한 사람 정보 (토큰에서 꺼냄)
 import com.app.yeoback_backend.dto.ChatMessageDTO; // 메시지 한 개 양식
@@ -27,10 +27,10 @@ public class ChatApiController { // 클래스 시작
         return ResponseEntity.ok(chatService.getMessages(togetherId, userDetails.getId(), after)); // 200 + 메시지 목록
     } // 메서드 끝
 
-    @PostMapping("/messages") // POST = 새로 만듦 (메시지 한 줄 저장)
+    @PostMapping("/messages") // POST = 새로 만듦 (메시지 한 줄 저장) · //수정 평소엔 웹소켓(ChatStompController)으로 보내고, 이 주소는 연결이 끊겼을 때 대신 쓰는 길
     public ResponseEntity<ChatMessageDTO> send(@PathVariable Long togetherId, // 주소의 모임 번호
                                                @RequestBody Map<String, String> body, // { "message": "..." }
                                                @AuthenticationPrincipal CustomUserDetails userDetails) { // 로그인한 사람
-        return ResponseEntity.ok(chatService.send(togetherId, userDetails.getId(), body.get("message"))); // 200 + 저장된 메시지
+        return ResponseEntity.ok(chatService.send(togetherId, userDetails.getId(), body.get("message"), null)); // 200 + 저장된 메시지 · //수정 tempId 자리 null (REST 는 응답으로 바로 받으므로 짝 맞출 필요 없음) → 다른 참여자에게도 웹소켓으로 배달됨
     } // 메서드 끝
 } // 클래스 끝

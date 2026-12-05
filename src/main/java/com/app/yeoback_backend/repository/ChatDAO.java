@@ -30,6 +30,10 @@ public class ChatDAO { // 클래스 시작
         chatMapper.insertJoinNotice(togetherId, memberId); // 채팅방이 없으면 아무것도 저장하지 않음
     } // 메서드 끝
 
+    public Optional<ChatMessageDTO> findLatestNotice(Long togetherId, Long memberId) { // //추가 이 사람의 가장 최근 입장 안내 → ChatService.joinNotice 가 배달할 때
+        return chatMapper.selectLatestNotice(togetherId, memberId); // 없으면 빈 상자
+    } // 메서드 끝
+
     public Optional<ChatMessageDTO> findMessage(Long id) { // 메시지 한 개
         return chatMapper.selectMessageById(id); // 없으면 빈 상자
     } // 메서드 끝

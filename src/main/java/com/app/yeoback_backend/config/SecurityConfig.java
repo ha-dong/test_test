@@ -65,6 +65,8 @@ public class SecurityConfig {
                                 "/api/auth/refresh",
                                 // 프로필 사진 등 저장된 이미지 (다른 회원도 봄)
                                 "/api/files/**",
+                                // //추가 [채팅] 웹소켓 연결 주소. 로그인 확인은 STOMP CONNECT 때 StompAuthInterceptor 가 토큰으로 함
+                                "/api/ws/**",
                                 "/api/auth/code/**",
                                 "/api/auth/password/**",
                                 "/api/member/**",
