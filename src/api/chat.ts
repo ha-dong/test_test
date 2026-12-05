@@ -8,10 +8,25 @@ export interface ServerChatMessage { // 서버가 보내는 메시지 한 개 (�
   chatId: number; // 채팅방 번호
   senderId: number; // 보낸 사람 번호 → 내 번호와 같으면 내 말풍선
   senderAlias: string; // 보낸 사람 닉네임 → 말풍선 위 이름
+  senderAvatarUrl?: string | null; // //추가 [알림] 보낸 사람 프로필 사진 (/api/files/번호), 없으면 null → 배너 · 종 시트 동그라미
   senderRole: 'host' | 'member' | null; // 모임장이면 "· 모임장" 표시, 나간 사람이면 null
   message: string; // 내용
   messageType: 'TEXT' | 'NOTICE'; // NOTICE = "OO님이 들어왔어요." 안내
-  createdDatetime: string; // 보낸 시각 "2026-12-01T19:05:00" → 말풍선 옆 "19:05"
+  createdDatetime: string; // 보낸 시각 "2026-12-01T19:05:00" (시간대 표시 없음, 예전 서버용)
+  createdAt?: string; // //추가 [④-1] 보낸 시각 + 시간대 "2026-12-01T19:05:00+09:00" (백엔드 ChatMessageDTO.getCreatedAt) → 말풍선 옆 "19:05"
+}
+
+// //추가 [④-1] 말풍선 시각을 어느 시간대로 보여 줄지. 지금은 한국 시간 고정 → 5단계에서 휴대폰 시간대로 바꿀 자리
+const CHAT_TIME_ZONE = 'Asia/Seoul';
+
+/** //추가 "2026-12-01T19:05:00+09:00" → "19:05" (CHAT_TIME_ZONE 기준) */
+export function chatTime(m: Pick<ServerChatMessage, 'createdAt' | 'createdDatetime'>): string {
+  const iso = m.createdAt ?? `${m.createdDatetime}+09:00`; // createdAt 이 없는 예전 서버면 한국 시각으로 보고 +09:00 을 붙임
+  const d = new Date(iso); // 시간대 표시가 있어서 정확한 순간으로 읽힘
+  if (Number.isNaN(d.getTime())) return m.createdDatetime.slice(11, 16); // 읽을 수 없는 값이면 예전처럼 글자 자르기
+  const parts = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: CHAT_TIME_ZONE }).formatToParts(d); // 브라우저 내장 시간대 변환
+  const pick = (type: string) => parts.find((x) => x.type === type)?.value ?? '00'; // 시 · 분 조각 꺼내기
+  return `${pick('hour')}:${pick('minute')}`;
 }
 
 type Fail = { ok: false; reason: string; message: string | null }; // 실패 모양 (api/together.ts 와 같음)
@@ -30,7 +45,7 @@ export async function fetchChatMessages(togetherId: number, after: number): Prom
   }
 }
 
-/** 메시지 보내기 → 저장된 메시지 (닉네임 · 시각 포함) */
+/** 메시지 보내기 → 저장된 메시지 (닉네임 · 시각 포함) · //수정 평소엔 웹소켓(lib/chatSocket.ts sendChat)으로 보내고, 연결이 끊겼을 때만 이 REST 길을 씀 */
 export async function sendChatMessage(togetherId: number, message: string): Promise<{ ok: true; message: ServerChatMessage } | Fail> {
   try {
     const { data } = await ajax.post(`/together/${togetherId}/chat/messages`, { message }); // POST → ChatService.send → tbl_chat_message
@@ -47,6 +62,6 @@ export function toChatMessage(m: ServerChatMessage, myId: number | null): ChatMe
     author: m.messageType === 'NOTICE' ? '__notice' : m.senderId === myId ? '__me' : m.senderAlias, // 안내 · 나 · 다른 사람 구분 → Bubble 모양이 달라짐
     role: m.senderRole === 'host' ? '모임장' : undefined, // 모임장이면 이름 옆 "· 모임장"
     text: m.message, // 내용
-    time: m.createdDatetime.slice(11, 16), // "2026-12-01T19:05:00" → "19:05"
+    time: chatTime(m), // //수정 글자 자르기(slice) → chatTime: 시간대를 지정해서 "19:05" 만들기
   };
 }

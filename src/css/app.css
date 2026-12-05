@@ -1165,6 +1165,189 @@ img {
   background: #14532d;
 }
 
+/* //추가 [채팅 알림] 대화방 밖에서 새 메시지가 오면 화면 위쪽에 뜨는 배너 (components/ChatBanner.tsx)
+ *  첫 줄 모임 이름 / 둘째 줄 보낸 사람 + 내용. 휴대폰 폭에서는 화면 맨 위, 넓은 화면에서는 가운데 휴대폰 틀 안쪽 위 */
+.chat-banner-host {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none; /* 배너 바깥은 아래 화면을 그대로 누를 수 있게 */
+  z-index: 60; /* 토스트(50)보다 위 */
+}
+
+.chat-banner {
+  position: relative;
+  width: 100%;
+  max-width: 378px;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--brand-300);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  pointer-events: auto;
+  animation: chat-banner-in 0.22s ease-out;
+}
+
+.chat-banner-open {
+  flex: 1;
+  min-width: 0; /* 긴 글이 … 으로 줄어들게 */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px 12px 14px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* //수정 모임 아이콘(.chat-banner-icon) → 보낸 사람 프로필 동그라미(Avatar): 줄어들지 않게만 고정 */
+.chat-banner-open .avatar,
+.chat-alert-row .avatar {
+  flex: none;
+}
+
+.chat-banner-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-banner-title,
+.chat-banner-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis; /* 한 줄이 넘치면 … */
+}
+
+.chat-banner-title {
+  font-size: 14px;
+  color: var(--brand-900);
+}
+
+.chat-banner-text {
+  font-size: 13px;
+  color: #374151;
+}
+
+.chat-banner-text b {
+  font-weight: 700;
+  color: var(--brand-700);
+}
+
+.chat-banner-close {
+  flex: none;
+  width: 40px;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+/* //추가 [종 알림] 종 시트의 "모임 대화" 알림 목록 (components/ChatAlertList.tsx). 줄 모양은 친구 목록(.friend-list · .friend-row)을 그대로 씀 */
+.chat-alert-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.chat-alert-heading {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand-600);
+}
+
+.chat-alert-section .chat-alert-heading {
+  margin: 0;
+}
+
+.chat-alert-row {
+  cursor: pointer;
+}
+
+.chat-alert-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-alert-top,
+.chat-alert-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-alert-top strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-alert-top small {
+  flex: none;
+  font-size: 11px;
+  color: var(--brand-600);
+}
+
+.chat-alert-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis; /* 길면 … */
+  font-size: 12px;
+  color: #374151;
+}
+
+.chat-alert-text b {
+  color: var(--brand-700);
+}
+
+.chat-alert-count {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 100px;
+  background: #e5484d; /* 종 빨간 숫자와 같은 색 */
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+@keyframes chat-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (min-width: 481px) {
+  .chat-banner-host {
+    top: 72px; /* 넓은 화면: 휴대폰 틀(위 여백 32px) 안, 가짜 상태 표시줄 아래 */
+  }
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -2717,29 +2900,188 @@ button.chip {
   color: var(--brand-600);
 }
 
-/* //추가 모임 만들기 "지도" 줄: 왼쪽 "지도"(모이는 위치와 같은 글자) · 오른쪽 "장소 선택 ›" → 누르면 화면 가득 지도 */
-.place-row {
+/* //수정 모임 만들기 "모이는 위치": 글자 칸 + "지도" 줄(.place-row) 2개 → 지도 카드 1개로 합침 (pages/GatheringCreate.tsx) */
+.place-empty { /* 고르기 전: 핀 그림 + 안내 + › 큰 버튼 */
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   width: 100%;
-  padding: 14px 16px;
-  border: 1px solid var(--brand-300);
-  border-radius: 16px;
+  padding: 16px;
+  border: 1px dashed var(--brand-300);
+  border-radius: 18px;
   background: #ffffff;
   text-align: left;
   cursor: pointer;
 }
 
-.place-row-value { /* //추가 고른 장소명 또는 "장소 선택" */
+.place-empty[aria-invalid="true"] { /* 안 고르고 "모임 만들기" 를 누르면 빨간 테두리 */
+  border-color: var(--danger);
+}
+
+.place-empty > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.place-empty strong {
+  font-size: 15px;
+  color: var(--brand-700);
+}
+
+.place-empty small {
+  font-size: 12px;
+  color: var(--brand-600);
+}
+
+.place-card { /* 고른 뒤: 위 미니 지도 + 아래 장소명 · 주소 */
+  overflow: hidden;
+  border: 1px solid var(--brand-300);
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+.place-card-map.map-view { /* 미니 지도 (모서리는 카드가 둥글게 잘라 줌) */
+  height: 150px;
+  border-radius: 0;
+}
+
+.place-card-map div:has(> button[title="확대"]) { /* 미니 지도는 보기 전용이라 카카오 확대/축소 버튼 숨김 (버튼 이름표 "확대" 로 찾음) */
+  display: none;
+}
+
+.place-card-cover { /* 미니 지도 위 투명 덮개 → 지도가 밀려 움직이지 않고, 누르면 화면 가득 지도 */
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.place-card-info { /* 장소명 · 주소 · "바꾸기 ›" */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  border-top: 1px solid var(--brand-300);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.place-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.place-card-text strong { /* 장소명 (예: 경복궁 3번출구) */
+  font-size: 16px;
+  color: var(--brand-700);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-card-text small { /* 주소 */
+  font-size: 12px;
+  color: var(--brand-600);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.place-card-change {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  min-width: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--brand-600);
+}
+
+/* //추가 최대 인원 슬라이더: 손잡이 왼쪽은 진한 색(--fill 길이), 오른쪽은 옅은 색 + 아래 눈금 0~6 */
+.people-now { /* 제목 "( 3 / 6 )" 의 지금 숫자 */
+  color: var(--select, var(--brand-700));
+}
+
+.people-range {
+  --fill: 0%;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.people-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 100px;
+  background: linear-gradient(to right, var(--select, var(--brand-700)) var(--fill), var(--brand-300) var(--fill));
+}
+
+.people-range::-moz-range-track {
+  height: 6px;
+  border-radius: 100px;
+  background: linear-gradient(to right, var(--select, var(--brand-700)) var(--fill), var(--brand-300) var(--fill));
+}
+
+.people-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px; /* 막대(6px) 가운데에 손잡이(24px) 맞추기 */
+  border: 3px solid var(--select, var(--brand-700));
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+.people-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--select, var(--brand-700));
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+.people-range:focus-visible {
+  outline: 2px solid var(--brand-300);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.people-range[aria-invalid="true"]::-webkit-slider-runnable-track {
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.people-scale { /* 눈금 숫자: 손잡이 가운데 아래에 오도록 양끝을 손잡이 반지름(12px)만큼 안쪽으로 */
+  display: flex;
+  justify-content: space-between;
+  margin-top: -6px;
+  padding: 0 8px;
+  font-size: 11px;
+  color: var(--brand-300);
+}
+
+.people-scale > span {
+  width: 8px;
+  text-align: center;
+}
+
+.people-scale > .is-on {
+  font-weight: 700;
+  color: var(--select, var(--brand-700));
 }
 
 /* //추가 화면 가득 지도 (GatheringPlacePicker) : 휴대폰에서는 화면 전체, PC 에서는 앱 폭(402px) 가운데 */
@@ -2779,6 +3121,58 @@ button.chip {
   font-weight: 700;
   line-height: 1.45;
   color: var(--brand-700);
+}
+
+/* //추가 장소 고르기 제목 줄 (GatheringPlacePicker): 왼쪽 제목 · 오른쪽 돋보기 + "만날 장소 검색" */
+.place-full-titlebar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.place-search-toggle { /* 돋보기 버튼: 아이콘 위, 글자 아래 */
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--brand-700);
+  cursor: pointer;
+}
+
+.place-search-toggle.is-on { /* 검색칸이 펼쳐진 동안 옅은 바탕 */
+  background: var(--brand-50);
+}
+
+/* //추가 장소 고르기의 "만날 장소 검색" 칸을 둥글게 (검색칸 PlaceSearchBox 의 input 에는 class 가 없어 브라우저 기본 네모 칸이었음, 이 화면에서만 바꿈) */
+.place-full-head .place-search > input {
+  width: 100%;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--brand-300);
+  border-radius: 100px; /* 양끝이 둥근 알약 모양 */
+  background: #ffffff;
+  font: inherit;
+  font-size: 15px;
+  color: var(--brand-700);
+  outline: none;
+}
+
+.place-full-head .place-search > input::placeholder {
+  color: var(--brand-600);
+  opacity: 0.7;
+}
+
+.place-full-head .place-search > input:focus {
+  border-color: var(--brand-700);
+  box-shadow: 0 0 0 3px var(--brand-50); /* 입력 중일 때 옅은 테두리 빛 */
 }
 
 .place-pin { /* 가운데 고정 핀: 핀 끝이 지도 정가운데를 가리키게 위로 올림. 눌러도 지도가 움직이도록 클릭은 통과 */
@@ -5907,6 +6301,7 @@ button.rail-card:hover {
 .map-view-canvas {
   position: absolute;
   inset: 0;
+  z-index: 0; /* //추가 지도 그림(카카오 내부 층 z-index 1~2)을 이 상자 안에 가둠 → MapView 위에 얹은 가운데 핀 · 현위치 버튼이 지도에 가려지지 않게 */
 }
 
 .map-view-status {

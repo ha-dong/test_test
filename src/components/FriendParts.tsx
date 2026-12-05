@@ -14,6 +14,8 @@ import {
 import { useAppState } from '../lib/appState';
 import { useNav } from '../lib/navigation';
 import { BottomSheet, ConfirmDialog } from './TripParts';
+import { ChatAlertList } from './ChatAlertList'; // //추가 [종 알림] 시트 맨 위 "모임 대화" 알림
+import { useChatAlerts } from '../lib/chatAlerts'; // //추가 [종 알림] 모임 대화 알림이 있는지 → 제목 · 빈 문구를 맞춤
 import { Avatar } from './WorldParts';
 
 /** 친구 관계가 바뀌면(다른 화면에서 수락 · 삭제 등) 다시 불러온다 */
@@ -215,12 +217,13 @@ export function ReceivedRequests({ emptyText }: { emptyText: string }) {
   );
 }
 
-/** 상단 알림(종) 시트: 받은 친구 신청 */
+/** 상단 알림(종) 시트: //수정 모임 대화 알림(있을 때) + 받은 친구 신청 */
 export function FriendRequestSheet({ onClose }: { onClose: () => void }) {
   const { push } = useNav();
+  const hasChat = useChatAlerts().length > 0; // //추가 [종 알림] 모임 대화 알림이 있는지
   return (
     <BottomSheet
-      title="알림 · 받은 친구 신청"
+      title={hasChat ? '알림' : '알림 · 받은 친구 신청'} // //수정 모임 대화 알림이 있으면 제목을 "알림" 으로
       onClose={onClose}
       footer={
         <button
@@ -235,7 +238,9 @@ export function FriendRequestSheet({ onClose }: { onClose: () => void }) {
         </button>
       }
     >
-      <ReceivedRequests emptyText="새 알림이 없어요. 받은 친구 신청이 생기면 여기에 보여요." />
+      <ChatAlertList onOpen={onClose} /> {/* //추가 [종 알림] 누르면 시트를 닫고 그 모임 대화방으로 바로 */}
+      {hasChat && <h3 className="chat-alert-heading">받은 친구 신청</h3>} {/* //추가 [종 알림] 모임 대화가 있을 때만 구역 이름 */}
+      <ReceivedRequests emptyText={hasChat ? '받은 친구 신청이 없어요.' : '새 알림이 없어요. 받은 친구 신청이 생기면 여기에 보여요.'} /> {/* //수정 모임 대화 알림이 있으면 "새 알림이 없어요" 대신 친구 신청만 없다고 */}
     </BottomSheet>
   );
 }
